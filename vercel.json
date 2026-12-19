@@ -2,6 +2,17 @@
   "cleanUrls": true,
   "trailingSlash": false,
   "rewrites": [
-    { "source": "/pay", "destination": "/api/pay" }
+    {
+      "source": "/skipai",
+      "destination": "https://pay-page-git-main-ovvvo95588-7001.vercel.app/skipai/"
+    },
+    {
+      "source": "/skipai/:path*",
+      "destination": "https://pay-page-git-main-ovvvo95588-7001.vercel.app/skipai/:path*"
+    },
+    {
+      "source": "/pay",
+      "destination": "https://skr-payment-center-ovvvo95588-7001.vercel.app/api/pay"
+    }
   ]
 }
