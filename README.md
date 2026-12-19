@@ -1,2 +1,1 @@
-# -01
-此仓库放所有关于支付宝的信息和文件，文档
+pkg:maven/com.alipay.sdk/alipay-sdk-java@4.40.1107.ALL
