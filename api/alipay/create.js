@@ -1,9 +1,9 @@
-const { getAlipayClient, required, sendJson } = require('../../lib/alipay');
+const { getAlipayClient, sendJson } = require('../../lib/alipay');
 
 function amountToCents(value) {
   if (typeof value !== 'string' && typeof value !== 'number') return null;
   const raw = String(value).trim();
-  if (!/^\\d{1,6}(?:\\.\\d{1,2})?$/.test(raw)) return null;
+  if (!/^\d{1,6}(?:\.\d{1,2})?$/.test(raw)) return null;
   const [yuan, fraction = ''] = raw.split('.');
   const cents = Number(yuan) * 100 + Number((fraction + '00').slice(0, 2));
   if (!Number.isSafeInteger(cents) || cents < 1 || cents > 10000000) return null;
@@ -25,7 +25,7 @@ module.exports = async function handler(req, res) {
     const amount = (cents / 100).toFixed(2);
     const note = String((req.body && req.body.note) || '自定义付款').trim().replace(/[<>]/g, '').slice(0, 40) || '自定义付款';
     const orderNo = `SKR${Date.now()}${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
-    const notifyUrl = process.env.ALIPAY_NOTIFY_URL || 'https://ls0723.cn/api/alipay/notify';
+    const notifyUrl = process.env.ALIPAY_NOTIFY_URL || 'https://skr-payment-center-01.vercel.app/api/alipay/notify';
 
     const sdk = getAlipayClient();
     const result = await sdk.curl('POST', '/v3/alipay/trade/precreate', {
