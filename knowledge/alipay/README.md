@@ -1,53 +1,44 @@
 # 支付宝收银台接入说明
 
-## Express 当面付接入
+## 当前方案
 
-- 创建二维码：`POST /api/pay/create`，JSON 字段为 `total_amount`（元字符串）和 `subject`。
-- 异步通知：`POST /api/pay/notify`，校验 RSA2 签名、AppID、订单号和金额后幂等更新订单。
-- 主动查单：`GET /api/pay/query?out_trade_no=...`，通过支付宝查单补偿丢失的异步通知。
-- 使用 `npm start` 启动独立 Express 服务时，订单存放在 SQLite `orders` 表，金额以整数分保存；二维码和本地订单都以 15 分钟为期。
-- Vercel 部署使用 `api/pay/*.js` Serverless Functions 和 Supabase `alipay_orders` 表（金额同样以整数分保存），不会运行 Express `server.js` 或使用 SQLite 文件。
-- 浏览器每 2 秒查询服务端状态；只有服务端确认支付宝已支付后才跳转成功页。
+- 网站：`https://kb.ls0723.cn`
+- AppID：`2021004134675067`
+- 收款方式：客户自行输入金额（人民币）
+- 支付产品：支付宝当面付二维码
+- 创建订单：`POST /api/alipay/create`
+- 查询订单：`GET /api/alipay/status?out_trade_no=...`
+- 异步通知：`POST /api/alipay/notify`
 
-订单表：
+## Vercel 环境变量
 
-```sql
-CREATE TABLE orders (
-  out_trade_no TEXT PRIMARY KEY,
-  trade_no TEXT,
-  amount INTEGER NOT NULL CHECK (amount > 0),
-  status TEXT NOT NULL CHECK (status IN ('pending', 'paid', 'expired')),
-  created_at TEXT NOT NULL
-);
-```
-
-## 本地运行
-
-使用 Node.js 22，在项目目录执行 `npm ci`，复制 `.env.example` 为 `.env` 并填入真实配置，然后运行 `npm start`。`.env` 和 SQLite 数据文件已加入 `.gitignore`。
+请在 Vercel 项目 Settings → Environment Variables 中配置：
 
 | 变量名 | 内容 |
 | --- | --- |
-| `ALIPAY_APP_ID` | 支付宝开放平台应用 AppID |
+| `ALIPAY_APP_ID` | 已配置：`2021004134675067` |
 | `ALIPAY_PRIVATE_KEY` | 应用私钥 PEM 内容 |
 | `ALIPAY_PUBLIC_KEY` | 支付宝公钥 PEM 内容 |
-| `ALIPAY_GATEWAY` | 正式网关 `https://openapi.alipay.com/gateway.do` |
-| `ALIPAY_NOTIFY_URL` | 服务端可公网访问的 HTTPS 地址，路径为 `/api/pay/notify` |
-| `ALIPAY_KEY_TYPE` | 可选；默认 `PKCS8`，PKCS1 密钥设置为 `PKCS1` |
-| `DATABASE_PATH` | 可选；默认 `./data/orders.sqlite` |
-| `SUPABASE_URL` | Vercel 部署时使用的 Supabase 项目 URL |
-| `SUPABASE_SERVICE_ROLE_KEY` | Vercel 服务端专用 Supabase service role key；仅配置于 Vercel 环境变量，绝不可放在浏览器或提交到 Git |
+| `ALIPAY_KEY_TYPE` | 密钥格式；默认 `PKCS8`，若密钥为 PKCS1 请设置为 `PKCS1` |
+| `ALIPAY_NOTIFY_URL` | 可选；默认 `https://kb.ls0723.cn/api/alipay/notify` |
 
-私钥和公钥只能配置在服务端环境变量，不得提交到 Git 或发送给浏览器。`.env.example` 只包含占位值。支付宝异步通知需要公网可访问的 HTTPS 回调地址。
+**私钥和支付宝公钥不得提交到 GitHub、网页前端或聊天消息中。** 仅通过 Vercel 环境变量安全配置；在 Vercel 页面添加时选择 Sensitive/Encrypted（敏感加密）类型。请确认支付宝开放平台中的应用公钥与这里使用的应用私钥为同一对密钥。
 
-## Vercel 部署与上线前提
+## 上线前条件
 
-1. 在 Supabase SQL Editor 执行 [`database/alipay-orders.sql`](../../database/alipay-orders.sql) 创建订单表并启用 RLS。
-2. 在 Vercel 项目配置 `SUPABASE_URL`、`SUPABASE_SERVICE_ROLE_KEY`、支付宝 AppID/密钥/网关，以及指向 `https://<部署域名>/api/pay/notify` 的 `ALIPAY_NOTIFY_URL`。service role key 只用于 Serverless Function 服务端访问，不能公开。
-3. Vercel Functions 以 service role 访问 `alipay_orders`；客户端无表权限。确保生产、预览环境连接到各自预期的 Supabase 项目，并仅向生产环境配置生产支付宝凭证。
-4. 独立 Express 部署则继续使用 `DATABASE_PATH` SQLite，并确保运行主机提供持久化磁盘和备份。
-5. 支付宝应用需已签约并开通当面付权限；个人开发者能否开通以及所需主体/资质以支付宝开放平台审核和协议为准，本代码不会绕过资质要求。
-6. 确认使用 RSA2、密钥配对正确、网关与应用环境一致，并且回调 URL 使用 HTTPS。
-7. 金额服务端仅接受 0.01 至 100000.00 元且最多两位小数；通知和查单均须与本地订单金额一致后才记为 paid。
+1. AppID 对应应用已签约并开通当面付产品权限。
+2. 应用加签方式为 RSA2。
+3. 应用私钥和支付宝公钥正确，密钥格式与 `ALIPAY_KEY_TYPE` 一致。
+4. `kb.ls0723.cn` DNS 已指向本 Vercel 项目，HTTPS 可用。当前 Vercel 检测到该域名 DNS 尚未正确配置；在 Cloudflare 添加 `CNAME`：名称 `kb`，目标 `14ef1ef6f87f8398.vercel-dns-017.com`，代理状态选 `DNS only`（灰云），TTL 选 Auto。只改 `kb` 这条记录，不要改 `ls0723.cn` 根域名现有记录。
+5. 支付宝后台允许当前应用调用 `alipay.trade.precreate`。
+
+## 安全与订单状态
+
+- 金额在服务端校验，范围为 0.01 至 100000.00 元，最多两位小数。
+- 每次创建订单由服务端生成唯一商户订单号。
+- 前端不会自行认定支付成功；页面通过服务端调用支付宝交易查询接口确认状态。
+- 异步通知使用 SDK 的 RSA2 通知验签，并校验 AppID 和订单编号。
+- 当前版本未配置持久化订单数据库；通知只做验签并记录服务端日志，订单状态以支付宝交易查询结果为准。若要做财务对账、退款管理或自动发货，需要再接入持久化数据库。
 
 ## 官方资料
 
